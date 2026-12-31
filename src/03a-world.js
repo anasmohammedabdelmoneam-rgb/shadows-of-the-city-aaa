@@ -23,6 +23,7 @@ function applyUiQuality(quality) {
 
 function applyCalmMode() {
   if (document.body) document.body.dataset.calm = SETTINGS.calmMode ? 'true' : 'false';
+  if (typeof GAME !== 'undefined' && GAME.particles) GAME.particles.setEnabled(!SETTINGS.calmMode);
 }
 
 function streetLightCountForQuality(quality) {
@@ -458,6 +459,134 @@ function resizeRenderer() {
 }
 
 /* ------------------------------- الطقس: مطر، برق، بخار ------------------------------- */
+/* ------------------------------- نظام الجسيمات AAA -------------------------------
+   مطر حجمي + ضباب أرضي متحرك + غبار عائم مضيء — محدّث كل إطار حول اللاعب. */
+class ParticleSystem {
+  constructor(scene) {
+    this.scene = scene;
+    this.enabled = !SETTINGS.calmMode;
+    this.buildRain();
+    this.buildGroundFog();
+    this.buildDust();
+  }
+
+  buildRain() {
+    const count = SETTINGS.quality === 'low' ? 1600 : SETTINGS.quality === 'high' ? 5200 : 3400;
+    this.rainCount = count;
+    this.rainVel = new Float32Array(count);
+    this.rainPos = new Float32Array(count * 3);
+    this.rainSpeeds = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      this.rainPos[i * 3] = rand(-36, 36);
+      this.rainPos[i * 3 + 1] = rand(0, 34);
+      this.rainPos[i * 3 + 2] = rand(-36, 36);
+      this.rainSpeeds[i] = rand(17, 27);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.rainPos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xa9c6dc, size: 0.09, map: makeGlowTexture('rgba(200,230,255,1)', 'rgba(120,180,230,0)'),
+      transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+    });
+    this.rainPts = new THREE.Points(geo, mat);
+    this.rainPts.frustumCulled = false;
+    this.rainPts.renderOrder = 4;
+    this.scene.add(this.rainPts);
+  }
+
+  buildGroundFog() {
+    const count = SETTINGS.quality === 'low' ? 40 : SETTINGS.quality === 'high' ? 130 : 85;
+    this.fogCount = count;
+    this.fogSprites = [];
+    const tex = makeSmokeTexture();
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: tex, color: 0x8fa8ba, transparent: true, opacity: 0,
+        depthWrite: false, rotation: rand(0, Math.PI * 2)
+      });
+      const s = new THREE.Sprite(mat);
+      s.position.set(rand(-30, 30), rand(0.25, 1.1), rand(-30, 30));
+      const sc = rand(3.5, 9);
+      s.scale.set(sc, sc * 0.38, 1);
+      s.userData = { ox: s.position.x, oz: s.position.z, ph: rand(0, Math.PI * 2), sp: rand(0.25, 0.7), baseO: rand(0.05, 0.15) };
+      this.scene.add(s);
+      this.fogSprites.push(s);
+    }
+  }
+
+  buildDust() {
+    const count = SETTINGS.quality === 'low' ? 220 : SETTINGS.quality === 'high' ? 700 : 420;
+    this.dustCount = count;
+    this.dustPos = new Float32Array(count * 3);
+    this.dustPhase = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      this.dustPos[i * 3] = rand(-26, 26);
+      this.dustPos[i * 3 + 1] = rand(0.3, 7);
+      this.dustPos[i * 3 + 2] = rand(-26, 26);
+      this.dustPhase[i] = rand(0, Math.PI * 2);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.dustPos, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xffd9a0, size: 0.07, map: makeGlowTexture('rgba(255,225,180,1)', 'rgba(255,180,90,0)'),
+      transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+    });
+    this.dustPts = new THREE.Points(geo, mat);
+    this.dustPts.frustumCulled = false;
+    this.dustPts.renderOrder = 4;
+    this.scene.add(this.dustPts);
+  }
+
+  setEnabled(on) {
+    this.enabled = !!on;
+    if (this.rainPts) this.rainPts.visible = on;
+    if (this.dustPts) this.dustPts.visible = on;
+    for (const s of this.fogSprites || []) s.visible = on;
+  }
+
+  update(dt, playerPos, time) {
+    if (!this.enabled || this.rainPts.visible === false && this.dustPts.visible === false) {
+      // still allow enabling check below when toggled on externally
+      if (!this.enabled) return;
+    }
+    // المطر حول اللاعب
+    if (this.rainPts && this.rainPts.visible) {
+      const p = this.rainPos;
+      for (let i = 0; i < this.rainCount; i++) {
+        let y = p[i * 3 + 1] - this.rainSpeeds[i] * dt;
+        let x = p[i * 3] + 1.9 * dt;
+        if (y < 0) { y = rand(22, 34); x = rand(-36, 36); p[i * 3 + 2] = rand(-36, 36); }
+        if (x > 37) x -= 74;
+        p[i * 3] = x; p[i * 3 + 1] = y;
+      }
+      this.rainPts.position.set(playerPos.x, 0, playerPos.z);
+      this.rainPts.geometry.attributes.position.needsUpdate = true;
+    }
+    // ضباب أرضي منزلق
+    for (const s of this.fogSprites || []) {
+      if (!s.visible) continue;
+      const u = s.userData;
+      const drift = time * u.sp + u.ph;
+      s.position.set(playerPos.x + Math.sin(drift) * 22 + Math.cos(u.ph) * 8, 0.45 + Math.sin(time * 0.4 + u.ph) * 0.22, playerPos.z + Math.cos(drift * 0.8) * 22 + Math.sin(u.ph) * 8);
+      s.material.opacity = u.baseO * (0.65 + 0.35 * Math.sin(time * 0.5 + u.ph * 2));
+      s.material.rotation += dt * 0.02;
+    }
+    // غبار عائم مضيء
+    if (this.dustPts && this.dustPts.visible) {
+      const p = this.dustPos;
+      for (let i = 0; i < this.dustCount; i++) {
+        p[i * 3] += Math.sin(time * 0.6 + this.dustPhase[i]) * dt * 0.7;
+        p[i * 3 + 1] += Math.cos(time * 0.4 + this.dustPhase[i] * 1.7) * dt * 0.25;
+        p[i * 3 + 2] += Math.cos(time * 0.5 + this.dustPhase[i]) * dt * 0.7;
+        if (p[i * 3 + 1] < 0.25) p[i * 3 + 1] = 0.4;
+        if (p[i * 3 + 1] > 7.5) p[i * 3 + 1] = 7;
+      }
+      this.dustPts.position.set(playerPos.x, 0, playerPos.z);
+      this.dustPts.geometry.attributes.position.needsUpdate = true;
+    }
+  }
+}
+
 class WeatherSystem {
   constructor(scene) {
     this.scene = scene;
@@ -561,6 +690,12 @@ class WeatherSystem {
       p[idx + 3] = d.x + 0.06; p[idx + 4] = d.y - d.len; p[idx + 5] = d.z;
     }
     this.rain.geometry.attributes.position.needsUpdate = true;
+
+    // نظام الجسيمات AAA: مطر حجمي + ضباب أرضي + غبار مضيء حول اللاعب
+    if (GAME.particles) {
+      GAME.particles.setEnabled(!SETTINGS.calmMode);
+      GAME.particles.update(dt, playerPos, time);
+    }
 
     for (const s of this.steam) {
       s.phase += dt * 0.55;
