@@ -792,7 +792,7 @@ body.cinema .cinema-top,body.cinema .cinema-bottom{height:38px}
   .start-footer{padding-top:8px}
 }
 
-/* Built 2026-12-24T09:21:28.142Z — 29 source modules */
+/* Built 2026-12-31T14:41:08.246Z — 29 source modules */
 </style>
 <script type="importmap">
 {
@@ -3467,7 +3467,7 @@ function createRenderer() {
   renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = SETTINGS.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.14;
+  renderer.toneMappingExposure = 1.18;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   return renderer;
 }
@@ -3475,7 +3475,8 @@ function createRenderer() {
 /* ------------------------------- السماء والقمر ------------------------------- */
 function buildEnvironment(scene, renderer) {
   scene.background = new THREE.Color(0x02040a);
-  scene.fog = new THREE.FogExp2(0x040a10, 0.0145);
+  // AAA: ضباب سينمائي أخف من النسخة الأساسية حتى تبقى المباني مقروءة
+  scene.fog = new THREE.FogExp2(0x0d1c28, 0.0058);
 
   // بيئة انعكاسات PBR: سماء ليلية مع توهج مدينة عند الأفق
   const envCanvas = document.createElement('canvas');
@@ -3645,7 +3646,7 @@ function buildEnvironment(scene, renderer) {
   moonDisc.scale.set(24, 24, 1);
   scene.add(moonDisc);
 
-  const moonLight = new THREE.DirectionalLight(0x9fb9e3, 1.28);
+  const moonLight = new THREE.DirectionalLight(0x9fb9e3, 1.9);
   moonLight.position.copy(moonDir.clone().multiplyScalar(130));
   moonLight.castShadow = SETTINGS.quality !== 'low';
   moonLight.shadow.mapSize.set(SETTINGS.quality === 'high' ? 2048 : 1024, SETTINGS.quality === 'high' ? 2048 : 1024);
@@ -3666,7 +3667,7 @@ function buildEnvironment(scene, renderer) {
   fill.position.set(60, 40, 70);
   scene.add(fill);
 
-  const hemi = new THREE.HemisphereLight(0x2b4764, 0x04050a, 0.46);
+  const hemi = new THREE.HemisphereLight(0x3d5f88, 0x0a0d14, 0.72);
   scene.add(hemi);
 
   GAME.sky = sky;
@@ -3825,7 +3826,9 @@ function setupPostProcessing() {
   composer.addPass(new RenderPass(scene, camera));
   GAME.ssaoPass = null;
 
-  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.46, 0.55, 0.9);
+  // AAA: بلوم أقوى قليلًا لالتقاط توهج الإنارة الدافئة والسماوي كما في الصورة المرجعية
+  const bloomStrength = SETTINGS.quality === 'high' ? 0.72 : 0.62;
+  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), bloomStrength, 0.6, 0.82);
   if (SETTINGS.quality === 'balanced') {
     // بلوم بنصف تقريباً من الدقة: نفس التوهج بتكلفة تعبئة أقل بكثير
     const bloomSetSize = bloom.setSize.bind(bloom);
@@ -3855,7 +3858,7 @@ function resizeRenderer() {
 class WeatherSystem {
   constructor(scene) {
     this.scene = scene;
-    this.count = SETTINGS.quality === 'low' ? 420 : SETTINGS.quality === 'high' ? 1200 : 700;
+    this.count = SETTINGS.quality === 'low' ? 700 : SETTINGS.quality === 'high' ? 2000 : 1200;
     this.drops = [];
     this.flash = 0;
     this.timer = rand(12, 28);
@@ -3931,7 +3934,7 @@ class WeatherSystem {
     if (SETTINGS.calmMode) this.flash = Math.min(this.flash, 0.16);
     if (this.flash < 0.003) this.flash = 0;
     if (GAME.skyUniforms) GAME.skyUniforms.uFlash.value = this.flash * 0.9;
-    if (GAME.moonLight) GAME.moonLight.intensity = 1.15 + this.flash * (SETTINGS.calmMode ? 0.5 : 3.2);
+    if (GAME.moonLight) GAME.moonLight.intensity = 1.9 + this.flash * (SETTINGS.calmMode ? 0.5 : 3.2);
     if (GAME.skyUniforms) GAME.skyUniforms.uTime.value = time;
     this.lightningEl.style.opacity = String(this.flash * (SETTINGS.calmMode ? 0.08 : 0.6));
 
@@ -4007,10 +4010,10 @@ function createFacadeTextures(seed, band) {
   const rows = band === 'low' ? 6 : band === 'mid' ? 10 : 16;
   const cols = 6;
   const styles = [
-    { base: '#161a20', dark: '#0a0d12', slab: '#242a31', brick: false },
-    { base: '#1c1715', dark: '#0d0a09', slab: '#2a201b', brick: true },
-    { base: '#111a20', dark: '#080e12', slab: '#1b2930', brick: false },
-    { base: '#201c18', dark: '#100d0b', slab: '#302822', brick: true }
+    { base: '#46525e', dark: '#2b333c', slab: '#57626e', brick: false },
+    { base: '#54463d', dark: '#382e28', slab: '#66564b', brick: true },
+    { base: '#3d515f', dark: '#263540', slab: '#4e626f', brick: false },
+    { base: '#584e43', dark: '#3a332c', slab: '#6d6256', brick: true }
   ];
   const style = styles[seed % styles.length];
   const grad = ctx.createLinearGradient(0, 0, W, H);
@@ -4056,7 +4059,7 @@ function createFacadeTextures(seed, band) {
       const wy = floorY + cellH * 0.2;
       const ww = cellW * 0.64;
       const wh = cellH * 0.52;
-      const lit = rnd() < 0.135;
+      const lit = rnd() < 0.38;
       const cold = rnd() < 0.32;
       const litColor = cold ? '#a9d9ff' : '#ffc47d';
       // إطار النافذة
@@ -4264,13 +4267,13 @@ class CityBuilder {
     this.materials.asphaltMap.wrapT = THREE.RepeatWrapping;
     this.materials.asphaltMap.repeat.set(24, 24);
     this.materials.asphalt = new THREE.MeshPhysicalMaterial({
-      color: 0x6f7b84,
+      color: 0x59636d,
       map: this.materials.asphaltMap,
-      metalness: 0.22,
-      roughness: 0.5,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.36,
-      envMapIntensity: 0.8
+      metalness: 0.28,
+      roughness: 0.42,
+      clearcoat: 0.75,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 0.95
     });
 
     this.materials.sidewalkMap = makeSidewalkTexture();
@@ -4307,24 +4310,24 @@ class CityBuilder {
           map,
           emissiveMap: emissive,
           emissive: 0xffffff,
-          emissiveIntensity: 1.55,
-          roughness: 0.86,
-          metalness: 0.12,
-          envMapIntensity: 0.38
+          emissiveIntensity: 2.4,
+          roughness: 0.72,
+          metalness: 0.18,
+          envMapIntensity: 0.65
         });
         this.facadeBands[band].push(mat);
       }
     });
 
     this.materials.puddle = new THREE.MeshPhysicalMaterial({
-      color: 0x081118,
-      metalness: 0.96,
-      roughness: 0.06,
+      color: 0x101b26,
+      metalness: 0.97,
+      roughness: 0.045,
       clearcoat: 1,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.03,
       transparent: true,
-      opacity: 0.88,
-      envMapIntensity: 1.6,
+      opacity: 0.92,
+      envMapIntensity: 1.9,
       depthWrite: false
     });
   }
@@ -4364,9 +4367,9 @@ class CityBuilder {
     this.world.addBody(groundBody);
     this.groundBody = groundBody;
 
-    // خطوطوط رطبة عريضة تعكس الأضواء
+    // خطوط رطبة عريضة تعكس الأضواء (AAA: برك أكثر وأكبر كما في الصورة المرجعية)
     const puddleGeo = new THREE.CircleGeometry(1, 22);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 85; i++) {
       const onVertical = chance(0.5);
       const line = choice(CITY_LINES);
       const along = rand(-118, 118);
@@ -4379,7 +4382,7 @@ class CityBuilder {
       puddle.rotation.x = -Math.PI / 2;
       puddle.rotation.z = rand(0, Math.PI * 2);
       puddle.position.set(x, 0.012 + i * 0.00002, z);
-      puddle.scale.set(rand(1.1, 3.6), rand(0.6, 1.9), 1);
+      puddle.scale.set(rand(1.8, 5.2), rand(1.0, 2.8), 1);
       puddle.receiveShadow = true;
       puddle.renderOrder = 1;
       this.scene.add(puddle);
@@ -4973,8 +4976,8 @@ Object.assign(CityBuilder.prototype, {
       this.lampCandidates.push({
         position: new THREE.Vector3(hx, 5.2, hz),
         color: 0xffb46a,
-        intensity: 50,
-        distance: 25
+        intensity: 85,
+        distance: 32
       });
     });
 
@@ -4992,10 +4995,10 @@ Object.assign(CityBuilder.prototype, {
     haloGeo.setAttribute('position', new THREE.BufferAttribute(haloPositions, 3));
     const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({
       color: 0xffc58a,
-      size: 1.35,
+      size: 1.9,
       map: makeGlowTexture('rgba(255,220,170,1)', 'rgba(255,150,60,0)'),
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.34,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true
@@ -5009,7 +5012,7 @@ Object.assign(CityBuilder.prototype, {
       map: makeGlowTexture('rgba(255,205,140,.3)', 'rgba(255,145,50,0)'),
       color: 0xffb36a,
       transparent: true,
-      opacity: 0.1,
+      opacity: 0.2,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false

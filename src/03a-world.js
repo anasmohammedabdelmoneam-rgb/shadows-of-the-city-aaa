@@ -70,7 +70,7 @@ function createRenderer() {
   renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = SETTINGS.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.14;
+  renderer.toneMappingExposure = 1.18;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   return renderer;
 }
@@ -78,7 +78,8 @@ function createRenderer() {
 /* ------------------------------- السماء والقمر ------------------------------- */
 function buildEnvironment(scene, renderer) {
   scene.background = new THREE.Color(0x02040a);
-  scene.fog = new THREE.FogExp2(0x040a10, 0.0145);
+  // AAA: ضباب سينمائي أخف من النسخة الأساسية حتى تبقى المباني مقروءة
+  scene.fog = new THREE.FogExp2(0x0d1c28, 0.0058);
 
   // بيئة انعكاسات PBR: سماء ليلية مع توهج مدينة عند الأفق
   const envCanvas = document.createElement('canvas');
@@ -248,7 +249,7 @@ function buildEnvironment(scene, renderer) {
   moonDisc.scale.set(24, 24, 1);
   scene.add(moonDisc);
 
-  const moonLight = new THREE.DirectionalLight(0x9fb9e3, 1.28);
+  const moonLight = new THREE.DirectionalLight(0x9fb9e3, 1.9);
   moonLight.position.copy(moonDir.clone().multiplyScalar(130));
   moonLight.castShadow = SETTINGS.quality !== 'low';
   moonLight.shadow.mapSize.set(SETTINGS.quality === 'high' ? 2048 : 1024, SETTINGS.quality === 'high' ? 2048 : 1024);
@@ -269,7 +270,7 @@ function buildEnvironment(scene, renderer) {
   fill.position.set(60, 40, 70);
   scene.add(fill);
 
-  const hemi = new THREE.HemisphereLight(0x2b4764, 0x04050a, 0.46);
+  const hemi = new THREE.HemisphereLight(0x3d5f88, 0x0a0d14, 0.72);
   scene.add(hemi);
 
   GAME.sky = sky;
@@ -428,7 +429,9 @@ function setupPostProcessing() {
   composer.addPass(new RenderPass(scene, camera));
   GAME.ssaoPass = null;
 
-  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.46, 0.55, 0.9);
+  // AAA: بلوم أقوى قليلًا لالتقاط توهج الإنارة الدافئة والسماوي كما في الصورة المرجعية
+  const bloomStrength = SETTINGS.quality === 'high' ? 0.72 : 0.62;
+  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), bloomStrength, 0.6, 0.82);
   if (SETTINGS.quality === 'balanced') {
     // بلوم بنصف تقريباً من الدقة: نفس التوهج بتكلفة تعبئة أقل بكثير
     const bloomSetSize = bloom.setSize.bind(bloom);
@@ -458,7 +461,7 @@ function resizeRenderer() {
 class WeatherSystem {
   constructor(scene) {
     this.scene = scene;
-    this.count = SETTINGS.quality === 'low' ? 420 : SETTINGS.quality === 'high' ? 1200 : 700;
+    this.count = SETTINGS.quality === 'low' ? 700 : SETTINGS.quality === 'high' ? 2000 : 1200;
     this.drops = [];
     this.flash = 0;
     this.timer = rand(12, 28);
@@ -534,7 +537,7 @@ class WeatherSystem {
     if (SETTINGS.calmMode) this.flash = Math.min(this.flash, 0.16);
     if (this.flash < 0.003) this.flash = 0;
     if (GAME.skyUniforms) GAME.skyUniforms.uFlash.value = this.flash * 0.9;
-    if (GAME.moonLight) GAME.moonLight.intensity = 1.15 + this.flash * (SETTINGS.calmMode ? 0.5 : 3.2);
+    if (GAME.moonLight) GAME.moonLight.intensity = 1.9 + this.flash * (SETTINGS.calmMode ? 0.5 : 3.2);
     if (GAME.skyUniforms) GAME.skyUniforms.uTime.value = time;
     this.lightningEl.style.opacity = String(this.flash * (SETTINGS.calmMode ? 0.08 : 0.6));
 

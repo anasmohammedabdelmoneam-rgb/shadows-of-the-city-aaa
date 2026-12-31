@@ -30,10 +30,10 @@ function createFacadeTextures(seed, band) {
   const rows = band === 'low' ? 6 : band === 'mid' ? 10 : 16;
   const cols = 6;
   const styles = [
-    { base: '#161a20', dark: '#0a0d12', slab: '#242a31', brick: false },
-    { base: '#1c1715', dark: '#0d0a09', slab: '#2a201b', brick: true },
-    { base: '#111a20', dark: '#080e12', slab: '#1b2930', brick: false },
-    { base: '#201c18', dark: '#100d0b', slab: '#302822', brick: true }
+    { base: '#46525e', dark: '#2b333c', slab: '#57626e', brick: false },
+    { base: '#54463d', dark: '#382e28', slab: '#66564b', brick: true },
+    { base: '#3d515f', dark: '#263540', slab: '#4e626f', brick: false },
+    { base: '#584e43', dark: '#3a332c', slab: '#6d6256', brick: true }
   ];
   const style = styles[seed % styles.length];
   const grad = ctx.createLinearGradient(0, 0, W, H);
@@ -79,7 +79,7 @@ function createFacadeTextures(seed, band) {
       const wy = floorY + cellH * 0.2;
       const ww = cellW * 0.64;
       const wh = cellH * 0.52;
-      const lit = rnd() < 0.135;
+      const lit = rnd() < 0.38;
       const cold = rnd() < 0.32;
       const litColor = cold ? '#a9d9ff' : '#ffc47d';
       // إطار النافذة
@@ -287,13 +287,13 @@ class CityBuilder {
     this.materials.asphaltMap.wrapT = THREE.RepeatWrapping;
     this.materials.asphaltMap.repeat.set(24, 24);
     this.materials.asphalt = new THREE.MeshPhysicalMaterial({
-      color: 0x6f7b84,
+      color: 0x59636d,
       map: this.materials.asphaltMap,
-      metalness: 0.22,
-      roughness: 0.5,
-      clearcoat: 0.55,
-      clearcoatRoughness: 0.36,
-      envMapIntensity: 0.8
+      metalness: 0.28,
+      roughness: 0.42,
+      clearcoat: 0.75,
+      clearcoatRoughness: 0.24,
+      envMapIntensity: 0.95
     });
 
     this.materials.sidewalkMap = makeSidewalkTexture();
@@ -330,24 +330,24 @@ class CityBuilder {
           map,
           emissiveMap: emissive,
           emissive: 0xffffff,
-          emissiveIntensity: 1.55,
-          roughness: 0.86,
-          metalness: 0.12,
-          envMapIntensity: 0.38
+          emissiveIntensity: 2.4,
+          roughness: 0.72,
+          metalness: 0.18,
+          envMapIntensity: 0.65
         });
         this.facadeBands[band].push(mat);
       }
     });
 
     this.materials.puddle = new THREE.MeshPhysicalMaterial({
-      color: 0x081118,
-      metalness: 0.96,
-      roughness: 0.06,
+      color: 0x101b26,
+      metalness: 0.97,
+      roughness: 0.045,
       clearcoat: 1,
-      clearcoatRoughness: 0.04,
+      clearcoatRoughness: 0.03,
       transparent: true,
-      opacity: 0.88,
-      envMapIntensity: 1.6,
+      opacity: 0.92,
+      envMapIntensity: 1.9,
       depthWrite: false
     });
   }
@@ -387,9 +387,9 @@ class CityBuilder {
     this.world.addBody(groundBody);
     this.groundBody = groundBody;
 
-    // خطوطوط رطبة عريضة تعكس الأضواء
+    // خطوط رطبة عريضة تعكس الأضواء (AAA: برك أكثر وأكبر كما في الصورة المرجعية)
     const puddleGeo = new THREE.CircleGeometry(1, 22);
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 85; i++) {
       const onVertical = chance(0.5);
       const line = choice(CITY_LINES);
       const along = rand(-118, 118);
@@ -402,7 +402,7 @@ class CityBuilder {
       puddle.rotation.x = -Math.PI / 2;
       puddle.rotation.z = rand(0, Math.PI * 2);
       puddle.position.set(x, 0.012 + i * 0.00002, z);
-      puddle.scale.set(rand(1.1, 3.6), rand(0.6, 1.9), 1);
+      puddle.scale.set(rand(1.8, 5.2), rand(1.0, 2.8), 1);
       puddle.receiveShadow = true;
       puddle.renderOrder = 1;
       this.scene.add(puddle);
