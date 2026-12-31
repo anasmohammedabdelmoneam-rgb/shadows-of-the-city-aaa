@@ -152,93 +152,153 @@ function createFacadeTextures(seed, band) {
   return { map, emissive };
 }
 
-function makeAsphaltTexture(seed = 3) {
-  const rnd = mulberry32(seed);
-  return makeCanvasTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#0c1116';
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 15000; i++) {
-      const v = Math.floor(15 + rnd() * 40);
-      ctx.fillStyle = `rgba(${v},${v + rnd() * 8},${v + rnd() * 12},${0.08 + rnd() * 0.22})`;
-      ctx.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3);
+// أسفلت PBR حقيقي الطابع: حقل ارتفاع واحد (ضجيج متعدد الطبقات قابل للبلاط) يُشتق منه
+// الألبيدو (بيتومين داكن محايد + حبيبات ركام مكشوفة)، الخشونة العالية الدقيقة الحبيبات،
+// خريطة النورمال (Sobel من الارتفاع)، والمعدنية صفر دائمًا كما في الأسفلت الحقيقي.
+function makeGroundPbrSet(seed = 11, size = 512, repeat = 44) {
+  const rnd = mulberry32(seed * 97 + 13);
+  const grids = new Map();
+  function noise(period, x, y) {
+    let grid = grids.get(period);
+    if (!grid) {
+      grid = new Float32Array(period * period);
+      for (let i = 0; i < grid.length; i++) grid[i] = rnd();
+      grids.set(period, grid);
     }
-    for (let i = 0; i < 30; i++) {
-      ctx.strokeStyle = `rgba(0,0,0,${0.1 + rnd() * 0.25})`;
-      ctx.lineWidth = 0.8 + rnd() * 2;
-      ctx.beginPath();
-      let x = rnd() * w;
-      let y = rnd() * h;
-      ctx.moveTo(x, y);
-      for (let j = 0; j < 4; j++) {
-        x += (rnd() - 0.5) * 90;
-        y += (rnd() - 0.5) * 90;
-        ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    for (let i = 0; i < 18; i++) {
-      const x = rnd() * w;
-      const y = rnd() * h;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, rnd() * 40 + 12);
-      g.addColorStop(0, `rgba(30,50,60,${0.08 + rnd() * 0.12})`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, w, h);
-    }
-  });
-}
+    const gx = (x / size) * period;
+    const gy = (y / size) * period;
+    const x0 = Math.floor(gx);
+    const y0 = Math.floor(gy);
+    const fx = gx - x0;
+    const fy = gy - y0;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const w = period;
+    const v00 = grid[(y0 % w) * w + (x0 % w)];
+    const v10 = grid[(y0 % w) * w + ((x0 + 1) % w)];
+    const v01 = grid[((y0 + 1) % w) * w + (x0 % w)];
+    const v11 = grid[((y0 + 1) % w) * w + ((x0 + 1) % w)];
+    return (v00 * (1 - sx) + v10 * sx) * (1 - sy) + (v01 * (1 - sx) + v11 * sx) * sy;
+  }
 
-// خرائط PBR إجرائية: خشونة + معدنية + عادية مشتقة من نفس نسيج الأسفلت
-function makePbrMaps(seed = 11, size = 512) {
-  const rnd = mulberry32(seed * 31 + 7);
-  const rough = document.createElement('canvas'); rough.width = rough.height = size;
-  const rc = rough.getContext('2d');
-  const metal = document.createElement('canvas'); metal.width = metal.height = size;
-  const mc = metal.getContext('2d');
-  const norm = document.createElement('canvas'); norm.width = norm.height = size;
-  const nc = norm.getContext('2d');
-  rc.fillStyle = '#8a8a8a'; rc.fillRect(0, 0, size, size);
-  mc.fillStyle = '#0a0a0a'; mc.fillRect(0, 0, size, size);
-  nc.fillStyle = '#8080ff'; nc.fillRect(0, 0, size, size);
-  // بقع ناعمة لامعة (برك رقيقة) مقابل خشنة جافة
-  for (let i = 0; i < 260; i++) {
-    const x = rnd() * size, y = rnd() * size, r = 4 + rnd() * 42;
-    const v = Math.floor(40 + rnd() * 180);
-    const g = rc.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(${v},${v},${v},.75)`);
-    g.addColorStop(1, 'rgba(128,128,128,0)');
-    rc.fillStyle = g;
-    rc.beginPath(); rc.arc(x, y, r, 0, 7); rc.fill();
-    // معدنية خفيفة في بقع قليلة
-    if (rnd() < 0.08) {
-      mc.fillStyle = `rgba(70,70,70,${0.1 + rnd() * 0.2})`;
-      mc.beginPath(); mc.arc(x, y, r * 0.6, 0, 7); mc.fill();
+  const alb = document.createElement('canvas'); alb.width = alb.height = size;
+  const rgh = document.createElement('canvas'); rgh.width = rgh.height = size;
+  const nrm = document.createElement('canvas'); nrm.width = nrm.height = size;
+  const actx = alb.getContext('2d');
+  const rctx = rgh.getContext('2d');
+  const nctx = nrm.getContext('2d');
+  const aImg = actx.createImageData(size, size);
+  const rImg = rctx.createImageData(size, size);
+  const nImg = nctx.createImageData(size, size);
+  const height = new Float32Array(size * size);
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const idx = y * size + x;
+      const n4 = noise(4, x, y);
+      const n16 = noise(16, x, y);
+      const n64 = noise(64, x, y);
+      const n256 = noise(256, x, y);
+      const h = n4 * 0.15 + n16 * 0.2 + n64 * 0.32 + n256 * 0.5 + rnd() * 0.16;
+      height[idx] = h;
+
+      // الألبيدو: بيتومين محايد داكن، ركام مكشوف أفتح في بقع دقيقة، كوارتز نادر لامع
+      const roll = rnd();
+      let r, g, b, rough;
+      if (roll < 0.16) {
+        const v = 118 + rnd() * 72;
+        if (rnd() < 0.18) { r = v * 1.06; g = v * 0.98; b = v * 0.84; }
+        else { r = v * 0.94; g = v * 0.98; b = v * 1.04; }
+        rough = 230 + rnd() * 24;
+      } else if (roll < 0.175) {
+        const v = 178 + rnd() * 40;
+        r = g = b = v;
+        rough = 205 + rnd() * 25;
+      } else {
+        const v = 44 + rnd() * 20 + n256 * 14;
+        r = v * 0.96; g = v; b = v * 1.06;
+        rough = 198 + rnd() * 40 - n4 * 10;
+        if (rnd() < 0.02) { r *= 0.5; g *= 0.5; b *= 0.5; }
+      }
+      const tone = 0.86 + n4 * 0.22 + n16 * 0.08;
+      const shade = 0.78 + clamp01(h) * 0.42;
+      const o = idx * 4;
+      aImg.data[o] = clamp01((r / 255) * tone * shade) * 255;
+      aImg.data[o + 1] = clamp01((g / 255) * tone * shade) * 255;
+      aImg.data[o + 2] = clamp01((b / 255) * tone * shade) * 255;
+      aImg.data[o + 3] = 255;
+      const rv = Math.max(0, Math.min(255, Math.round(rough)));
+      rImg.data[o] = rImg.data[o + 1] = rImg.data[o + 2] = rv;
+      rImg.data[o + 3] = 255;
     }
-    // حبيبات عادية عشوائية
-    nc.fillStyle = `rgba(${100 + Math.floor(rnd() * 56)},${100 + Math.floor(rnd() * 56)},255,.5)`;
-    nc.beginPath(); nc.arc(x, y, 1 + rnd() * 2.4, 0, 7); nc.fill();
   }
-  for (let i = 0; i < 9000; i++) {
-    const v = Math.floor(90 + rnd() * 110);
-    rc.fillStyle = `rgba(${v},${v},${v},${0.12 + rnd() * 0.25})`;
-    rc.fillRect(rnd() * size, rnd() * size, 1.5, 1.5);
+
+  // النورمال من الارتفاع بـ Sobel مع لفّ الحواف (بلاط سلس)
+  const strength = 2.4;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const ym = (y - 1 + size) % size;
+      const yp = (y + 1) % size;
+      const dx = (height[y * size + xp] - height[y * size + xm]) * strength;
+      const dy = (height[yp * size + x] - height[ym * size + x]) * strength;
+      const inv = 1 / Math.sqrt(dx * dx + dy * dy + 1);
+      const o = (y * size + x) * 4;
+      nImg.data[o] = (-dx * inv * 0.5 + 0.5) * 255;
+      nImg.data[o + 1] = (dy * inv * 0.5 + 0.5) * 255;
+      nImg.data[o + 2] = (inv * 0.5 + 0.5) * 255;
+      nImg.data[o + 3] = 255;
+    }
   }
-  const mk = (cv) => {
+  actx.putImageData(aImg, 0, 0);
+  rctx.putImageData(rImg, 0, 0);
+  nctx.putImageData(nImg, 0, 0);
+
+  // شقوق شعرية داكنة رفيعة فوق الألبيدو فقط
+  for (let i = 0; i < 10; i++) {
+    actx.strokeStyle = 'rgba(8,9,10,.4)';
+    actx.lineWidth = 1;
+    actx.beginPath();
+    let cx = rnd() * size;
+    let cy = rnd() * size;
+    actx.moveTo(cx, cy);
+    for (let j = 0; j < 5; j++) {
+      cx += (rnd() - 0.5) * 70;
+      cy += (rnd() - 0.5) * 70;
+      actx.lineTo(cx, cy);
+    }
+    actx.stroke();
+  }
+
+  const mk = (cv, srgb) => {
     const t = new THREE.CanvasTexture(cv);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(24, 24);
+    t.repeat.set(repeat, repeat);
     t.anisotropy = 8;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   };
-  return { roughnessMap: mk(rough), metalnessMap: mk(metal), normalMap: mk(norm) };
+  const metal = document.createElement('canvas');
+  metal.width = metal.height = size;
+  const mctx = metal.getContext('2d');
+  mctx.fillStyle = '#000000';
+  mctx.fillRect(0, 0, size, size);
+  return {
+    map: mk(alb, true),
+    roughnessMap: mk(rgh, false),
+    metalnessMap: mk(metal, false),
+    normalMap: mk(nrm, false)
+  };
 }
 
 function makeSidewalkTexture() {
   return makeCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#252a2e';
+    ctx.fillStyle = '#3d4349';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 4000; i++) {
-      const v = randInt(20, 62);
+      const v = randInt(48, 108);
       ctx.fillStyle = `rgba(${v},${v},${v},${rand(0.05, 0.2)})`;
       ctx.fillRect(rand(0, w), rand(0, h), rand(1, 3), rand(1, 3));
     }
@@ -264,10 +324,10 @@ function makeSidewalkTexture() {
 
 function makeConcreteTexture() {
   return makeCanvasTexture(256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#0e1216';
+    ctx.fillStyle = '#434a51';
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 5000; i++) {
-      const v = randInt(10, 40);
+      const v = randInt(52, 118);
       ctx.fillStyle = `rgba(${v},${v},${v + 3},${rand(0.08, 0.22)})`;
       ctx.fillRect(rand(0, w), rand(0, h), rand(1, 4), rand(1, 4));
     }
@@ -328,49 +388,50 @@ class CityBuilder {
 
   createMaterials() {
     this.materials = {};
-    this.materials.asphaltMap = makeAsphaltTexture(11);
-    this.materials.asphaltMap.wrapS = THREE.RepeatWrapping;
-    this.materials.asphaltMap.wrapT = THREE.RepeatWrapping;
-    this.materials.asphaltMap.repeat.set(24, 24);
-    this.materials.asphaltPbr = makePbrMaps(11);
+    // أسفلت: مجموعة PBR خاصة به (تكرار 44 على طريق 310م ← حبيبات بمقياسaggregate حقيقي تقريبًا)
+    this.materials.asphaltPbr = makeGroundPbrSet(11, 512, 44);
     this.materials.asphalt = new THREE.MeshPhysicalMaterial({
-      color: 0x3f4852,
-      map: this.materials.asphaltMap,
+      color: 0xb9bfc6,
+      map: this.materials.asphaltPbr.map,
       roughnessMap: this.materials.asphaltPbr.roughnessMap,
       metalnessMap: this.materials.asphaltPbr.metalnessMap,
       normalMap: this.materials.asphaltPbr.normalMap,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      metalness: 0.05,
-      roughness: 0.58,
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.38,
-      envMapIntensity: 0.35
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      metalness: 0,
+      roughness: 1,
+      clearcoat: 0.38,
+      clearcoatRoughness: 0.3,
+      envMapIntensity: 0.5
     });
 
+    // أرصفة: مجموعتها الخاصة بتكرار يوافق بلاطاتها
+    this.materials.walkPbr = makeGroundPbrSet(23, 512, 7);
     this.materials.sidewalkMap = makeSidewalkTexture();
     this.materials.sidewalk = new THREE.MeshStandardMaterial({
-      color: 0x6d7478,
+      color: 0xb4babe,
       map: this.materials.sidewalkMap,
-      roughnessMap: this.materials.asphaltPbr.roughnessMap,
-      metalnessMap: this.materials.asphaltPbr.metalnessMap,
-      normalMap: this.materials.asphaltPbr.normalMap,
+      roughnessMap: this.materials.walkPbr.roughnessMap,
+      metalnessMap: this.materials.walkPbr.metalnessMap,
+      normalMap: this.materials.walkPbr.normalMap,
       normalScale: new THREE.Vector2(0.4, 0.4),
-      metalness: 0.1,
-      roughness: 0.74,
-      envMapIntensity: 0.32
+      metalness: 0,
+      roughness: 1,
+      envMapIntensity: 0.3
     });
 
+    // خرسانة: مجموعة ثالثة أنعم بتكرار أوسع
+    this.materials.concretePbr = makeGroundPbrSet(37, 512, 3);
     this.materials.concreteMap = makeConcreteTexture();
     this.materials.base = new THREE.MeshStandardMaterial({
-      color: 0x30343a,
+      color: 0x9aa1a7,
       map: this.materials.concreteMap,
-      roughnessMap: this.materials.asphaltPbr.roughnessMap,
-      metalnessMap: this.materials.asphaltPbr.metalnessMap,
-      normalMap: this.materials.asphaltPbr.normalMap,
-      normalScale: new THREE.Vector2(0.35, 0.35),
-      roughness: 0.82,
-      metalness: 0.16,
-      envMapIntensity: 0.35
+      roughnessMap: this.materials.concretePbr.roughnessMap,
+      metalnessMap: this.materials.concretePbr.metalnessMap,
+      normalMap: this.materials.concretePbr.normalMap,
+      normalScale: new THREE.Vector2(0.3, 0.3),
+      roughness: 1,
+      metalness: 0.02,
+      envMapIntensity: 0.3
     });
     this.materials.roof = new THREE.MeshStandardMaterial({ color: 0x0a0d11, roughness: 0.94, metalness: 0.18 });
     this.materials.darkMetal = new THREE.MeshStandardMaterial({ color: 0x11171c, roughness: 0.55, metalness: 0.7, envMapIntensity: 0.5 });
@@ -387,34 +448,27 @@ class CityBuilder {
         const mat = new THREE.MeshStandardMaterial({
           color: 0xffffff,
           map,
-          roughnessMap: this.materials.asphaltPbr.roughnessMap,
-          metalnessMap: this.materials.asphaltPbr.metalnessMap,
-          normalMap: this.materials.asphaltPbr.normalMap,
-          normalScale: new THREE.Vector2(0.3, 0.3),
           emissiveMap: emissive,
           emissive: 0xffffff,
           emissiveIntensity: 1.35,
-          roughness: 0.72,
-          metalness: 0.18,
+          roughness: 0.85,
+          metalness: 0.05,
           envMapIntensity: 0.3
         });
         this.facadeBands[band].push(mat);
       }
     });
 
+    // الماء عازل كهربائي ناعم: معدنية صفر وخشونة منتظمة منخفضة = مرآة حقيقية للإنارة
     this.materials.puddle = new THREE.MeshPhysicalMaterial({
-      color: 0x101b26,
-      metalness: 0.97,
-      roughness: 0.075,
-      roughnessMap: this.materials.asphaltPbr.roughnessMap,
-      metalnessMap: this.materials.asphaltPbr.metalnessMap,
-      normalMap: this.materials.asphaltPbr.normalMap,
-      normalScale: new THREE.Vector2(0.12, 0.12),
+      color: 0x0d1620,
+      metalness: 0,
+      roughness: 0.06,
       clearcoat: 1,
-      clearcoatRoughness: 0.03,
+      clearcoatRoughness: 0.04,
       transparent: true,
-      opacity: 0.82,
-      envMapIntensity: 0.8,
+      opacity: 0.85,
+      envMapIntensity: 1.1,
       depthWrite: false
     });
   }
