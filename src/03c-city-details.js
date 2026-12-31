@@ -45,7 +45,8 @@ Object.assign(CityBuilder.prototype, {
           opacity: 0.92,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
-          side: THREE.DoubleSide,
+          // AAA: أحادية الوجه باتجاه الشارع حتى لا تنعكس الكتابة أبدًا
+          side: THREE.FrontSide,
           toneMapped: false
         })
       );
