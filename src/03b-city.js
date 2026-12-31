@@ -267,6 +267,7 @@ class CityBuilder {
   build() {
     this.createMaterials();
     this.createGround();
+    this.createReferenceStreet();
     this.createBlocks();
     this.decorateBuildings();
     this.createStreetFurniture();
@@ -407,6 +408,38 @@ class CityBuilder {
       puddle.renderOrder = 1;
       this.scene.add(puddle);
       this.puddles.push(puddle);
+    }
+  }
+
+  // AAA: مقطع شارع البداية مطابق لمرجع الصورة المولّدة — برج داكن مركزي،
+  // برج مضيء يمينًا، نقطة مهمة سماوية، مع بقاء بقية المدينة كما هي.
+  createReferenceStreet() {
+    const startZ = 116;
+    const brightMat = this.facadeBands.tall[0].clone();
+    brightMat.emissiveIntensity = 3.2;
+    this.facadeBands.tall.unshift(brightMat);
+    const centerTower = this.addBuilding(-2, startZ - 78, 17, 14, 42, { buildings: [] });
+    if (centerTower && centerTower.mesh) centerTower.mesh.material = brightMat;
+    const rightTower = this.addBuilding(26, startZ - 92, 15, 14, 48, { buildings: [] });
+    if (rightTower && rightTower.mesh) rightTower.mesh.material = brightMat;
+    const leftTower = this.addBuilding(-30, startZ - 104, 13, 12, 30, { buildings: [] });
+    this.referenceBuildings = [centerTower, rightTower, leftTower];
+
+    // برك انعكاس إضافية على مقطع البداية
+    const trail = [
+      [0, 104, 5.5, 2.6], [-4, 94, 4.2, 2.0], [5, 84, 4.8, 2.2],
+      [-3, 74, 3.6, 1.8], [4, 64, 4.4, 2.0], [0, 54, 3.2, 1.6]
+    ];
+    for (const [x, z, sx, sz] of trail) {
+      const p = new THREE.Mesh(new THREE.CircleGeometry(1, 26), this.materials.puddle);
+      p.rotation.x = -Math.PI / 2;
+      p.rotation.z = rand(0, Math.PI * 2);
+      p.position.set(x, 0.02, z);
+      p.scale.set(sx, sz, 1);
+      p.receiveShadow = true;
+      p.renderOrder = 2;
+      this.scene.add(p);
+      this.puddles.push(p);
     }
   }
 

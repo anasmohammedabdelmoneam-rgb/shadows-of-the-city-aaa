@@ -792,7 +792,7 @@ body.cinema .cinema-top,body.cinema .cinema-bottom{height:38px}
   .start-footer{padding-top:8px}
 }
 
-/* Built 2026-12-31T14:41:08.246Z — 29 source modules */
+/* Built 2026-12-31T14:50:33.810Z — 29 source modules */
 </style>
 <script type="importmap">
 {
@@ -4247,6 +4247,7 @@ class CityBuilder {
   build() {
     this.createMaterials();
     this.createGround();
+    this.createReferenceStreet();
     this.createBlocks();
     this.decorateBuildings();
     this.createStreetFurniture();
@@ -4387,6 +4388,38 @@ class CityBuilder {
       puddle.renderOrder = 1;
       this.scene.add(puddle);
       this.puddles.push(puddle);
+    }
+  }
+
+  // AAA: مقطع شارع البداية مطابق لمرجع الصورة المولّدة — برج داكن مركزي،
+  // برج مضيء يمينًا، نقطة مهمة سماوية، مع بقاء بقية المدينة كما هي.
+  createReferenceStreet() {
+    const startZ = 116;
+    const brightMat = this.facadeBands.tall[0].clone();
+    brightMat.emissiveIntensity = 3.2;
+    this.facadeBands.tall.unshift(brightMat);
+    const centerTower = this.addBuilding(-2, startZ - 78, 17, 14, 42, { buildings: [] });
+    if (centerTower && centerTower.mesh) centerTower.mesh.material = brightMat;
+    const rightTower = this.addBuilding(26, startZ - 92, 15, 14, 48, { buildings: [] });
+    if (rightTower && rightTower.mesh) rightTower.mesh.material = brightMat;
+    const leftTower = this.addBuilding(-30, startZ - 104, 13, 12, 30, { buildings: [] });
+    this.referenceBuildings = [centerTower, rightTower, leftTower];
+
+    // برك انعكاس إضافية على مقطع البداية
+    const trail = [
+      [0, 104, 5.5, 2.6], [-4, 94, 4.2, 2.0], [5, 84, 4.8, 2.2],
+      [-3, 74, 3.6, 1.8], [4, 64, 4.4, 2.0], [0, 54, 3.2, 1.6]
+    ];
+    for (const [x, z, sx, sz] of trail) {
+      const p = new THREE.Mesh(new THREE.CircleGeometry(1, 26), this.materials.puddle);
+      p.rotation.x = -Math.PI / 2;
+      p.rotation.z = rand(0, Math.PI * 2);
+      p.position.set(x, 0.02, z);
+      p.scale.set(sx, sz, 1);
+      p.receiveShadow = true;
+      p.renderOrder = 2;
+      this.scene.add(p);
+      this.puddles.push(p);
     }
   }
 
@@ -7711,7 +7744,7 @@ class Character {
           envMapIntensity: 0.45
         });
 
-    const tankBase = isFemale ? '#ded7c8' : '#3d4a3e';
+    const tankBase = isFemale ? '#ded7c8' : '#55634c';
     const tankTex = createFabricTexture(tankBase, isFemale ? 141 : 142, 'weave');
     this.mats.tank = new THREE.MeshPhysicalMaterial({
       map: tankTex,
@@ -7792,7 +7825,7 @@ class Character {
     this.mats.sockRed = new THREE.MeshStandardMaterial({ color: 0xb42b32, roughness: 0.86 });
     this.mats.sockBlue = new THREE.MeshStandardMaterial({ color: 0x2a4f8c, roughness: 0.86 });
     this.mats.shoeBlue = new THREE.MeshPhysicalMaterial({
-      color: 0x24446e,
+      color: 0x2e5da3,
       roughness: 0.72,
       metalness: 0.02,
       clearcoat: 0.15,
@@ -7801,7 +7834,7 @@ class Character {
     this.mats.shoeSole = new THREE.MeshStandardMaterial({ color: 0xdedad0, roughness: 0.82 });
 
     // قبعة حمراء/بيضاء ممزقة
-    this.mats.capRed = new THREE.MeshStandardMaterial({ color: 0xa8242c, roughness: 0.88, metalness: 0.02 });
+    this.mats.capRed = new THREE.MeshStandardMaterial({ color: 0xc22e35, roughness: 0.82, metalness: 0.02 });
     this.mats.capWhite = new THREE.MeshStandardMaterial({ color: 0xe6ddcb, roughness: 0.9, metalness: 0.01 });
     this.mats.capDark = new THREE.MeshStandardMaterial({ color: 0x2a1618, roughness: 0.94 });
 
@@ -12836,13 +12869,13 @@ class CivilianSystem {
       anchors.push([rand(-110, 110), rand(-110, 110)]);
     }
 
+    //AAA: ظلّيات داكنة نحيفة كما في الصورة المرجعية (أسود/رمادي غامق بالكامل)
     const clothes = [
-      0x495a70, 0x6b4a3d, 0x3d5646, 0x6f6049, 0x50445f, 0x2f4658,
-      0x5a3b42, 0x3a3f45, 0x77584b, 0x445c62, 0x5c5140, 0x2c3b4d,
-      0x6a5a52, 0x384f43, 0x55455e, 0x4d5b55, 0x5b4b3a, 0x33424f
+      0x22262b, 0x1b1e22, 0x2a2f36, 0x1e2126, 0x252a30, 0x191c20,
+      0x232830, 0x20242a, 0x2b3038, 0x1d2126, 0x262b31, 0x1a1d21
     ];
-    const skins = [0xe8bd98, 0xd6a67c, 0xb98358, 0x96603f, 0x74452e, 0xf0c9a7];
-    const hairs = [0x17110d, 0x25180f, 0x3a2918, 0x0d0c0b, 0x4a3320, 0x2a2a2a, 0x5a4128];
+    const skins = [0x3a3f45, 0x32373d, 0x2b3036, 0x383e45, 0x2e3339, 0x353b42];
+    const hairs = [0x111214, 0x17181a, 0x0d0e10, 0x1c1d20];
 
     const used = [];
     for (let i = 0; i < this.total; i++) {
