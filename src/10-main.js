@@ -288,6 +288,7 @@ function animate() {
 
   updateShadowSchedule();
 
+  updatePostProcessing(dt);
   if (GAME.composer) GAME.composer.render();
   else if (GAME.renderer && GAME.scene && GAME.camera) GAME.renderer.render(GAME.scene, GAME.camera);
 }
