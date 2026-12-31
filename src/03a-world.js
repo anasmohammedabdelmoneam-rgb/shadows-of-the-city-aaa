@@ -71,7 +71,8 @@ function createRenderer() {
   renderer.shadowMap.needsUpdate = true;
   renderer.shadowMap.type = SETTINGS.quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  // سطوع متوازن بين القديمة والحالية: تعريض أقل حتى لا تنفجر الإنارة الدافئة بيضاء
+  renderer.toneMappingExposure = 0.82;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   return renderer;
 }
@@ -80,7 +81,7 @@ function createRenderer() {
 function buildEnvironment(scene, renderer) {
   scene.background = new THREE.Color(0x02040a);
   // AAA: ضباب سينمائي أخف من النسخة الأساسية حتى تبقى المباني مقروءة
-  scene.fog = new THREE.FogExp2(0x0d1c28, 0.0058);
+  scene.fog = new THREE.FogExp2(0x0b1620, 0.0072);
 
   // بيئة انعكاسات PBR: سماء ليلية مع توهج مدينة عند الأفق
   const envCanvas = document.createElement('canvas');
@@ -250,7 +251,7 @@ function buildEnvironment(scene, renderer) {
   moonDisc.scale.set(24, 24, 1);
   scene.add(moonDisc);
 
-  const moonLight = new THREE.DirectionalLight(0x9fb9e3, 1.9);
+  const moonLight = new THREE.DirectionalLight(0x9fb9e3, 1.12);
   moonLight.position.copy(moonDir.clone().multiplyScalar(130));
   moonLight.castShadow = SETTINGS.quality !== 'low';
   moonLight.shadow.mapSize.set(SETTINGS.quality === 'high' ? 2048 : 1024, SETTINGS.quality === 'high' ? 2048 : 1024);
@@ -267,11 +268,11 @@ function buildEnvironment(scene, renderer) {
   moonLight.target = moonTarget;
   scene.add(moonLight);
 
-  const fill = new THREE.DirectionalLight(0x3a5f86, 0.34);
+  const fill = new THREE.DirectionalLight(0x3a5f86, 0.15);
   fill.position.set(60, 40, 70);
   scene.add(fill);
 
-  const hemi = new THREE.HemisphereLight(0x3d5f88, 0x0a0d14, 0.72);
+  const hemi = new THREE.HemisphereLight(0x3d5f88, 0x0a0d14, 0.4);
   scene.add(hemi);
 
   GAME.sky = sky;
@@ -430,9 +431,9 @@ function setupPostProcessing() {
   composer.addPass(new RenderPass(scene, camera));
   GAME.ssaoPass = null;
 
-  // AAA: بلوم أقوى قليلًا لالتقاط توهج الإنارة الدافئة والسماوي كما في الصورة المرجعية
-  const bloomStrength = SETTINGS.quality === 'high' ? 0.72 : 0.62;
-  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), bloomStrength, 0.6, 0.82);
+  // بلوم متوازن: توهج خفيف حول المصابيح فقط دون بياض منفجر
+  const bloomStrength = SETTINGS.quality === 'high' ? 0.28 : 0.22;
+  const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), bloomStrength, 0.35, 0.92);
   if (SETTINGS.quality === 'balanced') {
     // بلوم بنصف تقريباً من الدقة: نفس التوهج بتكلفة تعبئة أقل بكثير
     const bloomSetSize = bloom.setSize.bind(bloom);
@@ -486,7 +487,7 @@ class ParticleSystem {
     geo.setAttribute('position', new THREE.BufferAttribute(this.rainPos, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xa9c6dc, size: 0.09, map: makeGlowTexture('rgba(200,230,255,1)', 'rgba(120,180,230,0)'),
-      transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+      transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
     });
     this.rainPts = new THREE.Points(geo, mat);
     this.rainPts.frustumCulled = false;
@@ -501,14 +502,14 @@ class ParticleSystem {
     const tex = makeSmokeTexture();
     for (let i = 0; i < count; i++) {
       const mat = new THREE.SpriteMaterial({
-        map: tex, color: 0x8fa8ba, transparent: true, opacity: 0,
+        map: tex, color: 0x51687c, transparent: true, opacity: 0,
         depthWrite: false, rotation: rand(0, Math.PI * 2)
       });
       const s = new THREE.Sprite(mat);
       s.position.set(rand(-30, 30), rand(0.25, 1.1), rand(-30, 30));
       const sc = rand(3.5, 9);
       s.scale.set(sc, sc * 0.38, 1);
-      s.userData = { ox: s.position.x, oz: s.position.z, ph: rand(0, Math.PI * 2), sp: rand(0.25, 0.7), baseO: rand(0.05, 0.15) };
+      s.userData = { ox: s.position.x, oz: s.position.z, ph: rand(0, Math.PI * 2), sp: rand(0.25, 0.7), baseO: rand(0.012, 0.038) };
       this.scene.add(s);
       this.fogSprites.push(s);
     }
@@ -529,7 +530,7 @@ class ParticleSystem {
     geo.setAttribute('position', new THREE.BufferAttribute(this.dustPos, 3));
     const mat = new THREE.PointsMaterial({
       color: 0xffd9a0, size: 0.07, map: makeGlowTexture('rgba(255,225,180,1)', 'rgba(255,180,90,0)'),
-      transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+      transparent: true, opacity: 0.17, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
     });
     this.dustPts = new THREE.Points(geo, mat);
     this.dustPts.frustumCulled = false;
@@ -666,7 +667,7 @@ class WeatherSystem {
     if (SETTINGS.calmMode) this.flash = Math.min(this.flash, 0.16);
     if (this.flash < 0.003) this.flash = 0;
     if (GAME.skyUniforms) GAME.skyUniforms.uFlash.value = this.flash * 0.9;
-    if (GAME.moonLight) GAME.moonLight.intensity = 1.9 + this.flash * (SETTINGS.calmMode ? 0.5 : 3.2);
+    if (GAME.moonLight) GAME.moonLight.intensity = 1.35 + this.flash * (SETTINGS.calmMode ? 0.4 : 2.4);
     if (GAME.skyUniforms) GAME.skyUniforms.uTime.value = time;
     this.lightningEl.style.opacity = String(this.flash * (SETTINGS.calmMode ? 0.08 : 0.6));
 

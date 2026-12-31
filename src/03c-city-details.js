@@ -369,8 +369,8 @@ Object.assign(CityBuilder.prototype, {
       this.lampCandidates.push({
         position: new THREE.Vector3(hx, 5.2, hz),
         color: 0xffb46a,
-        intensity: 85,
-        distance: 32
+        intensity: 42,
+        distance: 26
       });
     });
 
@@ -388,10 +388,10 @@ Object.assign(CityBuilder.prototype, {
     haloGeo.setAttribute('position', new THREE.BufferAttribute(haloPositions, 3));
     const halo = new THREE.Points(haloGeo, new THREE.PointsMaterial({
       color: 0xffc58a,
-      size: 1.9,
+      size: 1.35,
       map: makeGlowTexture('rgba(255,220,170,1)', 'rgba(255,150,60,0)'),
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.16,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       sizeAttenuation: true
@@ -405,7 +405,7 @@ Object.assign(CityBuilder.prototype, {
       map: makeGlowTexture('rgba(255,205,140,.3)', 'rgba(255,145,50,0)'),
       color: 0xffb36a,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.09,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       toneMapped: false

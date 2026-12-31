@@ -334,22 +334,22 @@ class CityBuilder {
     this.materials.asphaltMap.repeat.set(24, 24);
     this.materials.asphaltPbr = makePbrMaps(11);
     this.materials.asphalt = new THREE.MeshPhysicalMaterial({
-      color: 0x59636d,
+      color: 0x3f4852,
       map: this.materials.asphaltMap,
       roughnessMap: this.materials.asphaltPbr.roughnessMap,
       metalnessMap: this.materials.asphaltPbr.metalnessMap,
       normalMap: this.materials.asphaltPbr.normalMap,
       normalScale: new THREE.Vector2(0.55, 0.55),
-      metalness: 0.28,
-      roughness: 0.42,
-      clearcoat: 0.75,
-      clearcoatRoughness: 0.24,
-      envMapIntensity: 0.95
+      metalness: 0.05,
+      roughness: 0.58,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.38,
+      envMapIntensity: 0.35
     });
 
     this.materials.sidewalkMap = makeSidewalkTexture();
     this.materials.sidewalk = new THREE.MeshStandardMaterial({
-      color: 0x7f868a,
+      color: 0x6d7478,
       map: this.materials.sidewalkMap,
       roughnessMap: this.materials.asphaltPbr.roughnessMap,
       metalnessMap: this.materials.asphaltPbr.metalnessMap,
@@ -357,7 +357,7 @@ class CityBuilder {
       normalScale: new THREE.Vector2(0.4, 0.4),
       metalness: 0.1,
       roughness: 0.74,
-      envMapIntensity: 0.45
+      envMapIntensity: 0.32
     });
 
     this.materials.concreteMap = makeConcreteTexture();
@@ -375,7 +375,7 @@ class CityBuilder {
     this.materials.roof = new THREE.MeshStandardMaterial({ color: 0x0a0d11, roughness: 0.94, metalness: 0.18 });
     this.materials.darkMetal = new THREE.MeshStandardMaterial({ color: 0x11171c, roughness: 0.55, metalness: 0.7, envMapIntensity: 0.5 });
     this.materials.rust = new THREE.MeshStandardMaterial({ color: 0x2d1b13, roughness: 0.88, metalness: 0.25 });
-    this.materials.glass = new THREE.MeshPhysicalMaterial({ color: 0x071219, roughness: 0.08, metalness: 0.7, clearcoat: 1, envMapIntensity: 1.2 });
+    this.materials.glass = new THREE.MeshPhysicalMaterial({ color: 0x071219, roughness: 0.08, metalness: 0.7, clearcoat: 1, envMapIntensity: 0.85 });
 
     this.facadeBands = { low: [], mid: [], tall: [] };
     const bands = [
@@ -393,10 +393,10 @@ class CityBuilder {
           normalScale: new THREE.Vector2(0.3, 0.3),
           emissiveMap: emissive,
           emissive: 0xffffff,
-          emissiveIntensity: 2.4,
+          emissiveIntensity: 1.35,
           roughness: 0.72,
           metalness: 0.18,
-          envMapIntensity: 0.65
+          envMapIntensity: 0.3
         });
         this.facadeBands[band].push(mat);
       }
@@ -405,7 +405,7 @@ class CityBuilder {
     this.materials.puddle = new THREE.MeshPhysicalMaterial({
       color: 0x101b26,
       metalness: 0.97,
-      roughness: 0.045,
+      roughness: 0.075,
       roughnessMap: this.materials.asphaltPbr.roughnessMap,
       metalnessMap: this.materials.asphaltPbr.metalnessMap,
       normalMap: this.materials.asphaltPbr.normalMap,
@@ -413,8 +413,8 @@ class CityBuilder {
       clearcoat: 1,
       clearcoatRoughness: 0.03,
       transparent: true,
-      opacity: 0.92,
-      envMapIntensity: 1.9,
+      opacity: 0.82,
+      envMapIntensity: 0.8,
       depthWrite: false
     });
   }
@@ -482,7 +482,7 @@ class CityBuilder {
   createReferenceStreet() {
     const startZ = 116;
     const brightMat = this.facadeBands.tall[0].clone();
-    brightMat.emissiveIntensity = 3.2;
+    brightMat.emissiveIntensity = 1.35;
     brightMat.roughnessMap = this.materials.asphaltPbr.roughnessMap;
     brightMat.metalnessMap = this.materials.asphaltPbr.metalnessMap;
     brightMat.normalMap = this.materials.asphaltPbr.normalMap;
